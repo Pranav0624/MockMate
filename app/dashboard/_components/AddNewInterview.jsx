@@ -13,7 +13,9 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { chatSession } from '@/utils/GeminiAIModel'
+// import { chatSession } from '@/utils/GeminiAIModel'
+import { chatSession } from '@/utils/GrokAIModel'
+// import { chatSession } from '@/utils/OllamaModel'
 import { LoaderCircle } from 'lucide-react'
 import { db } from '@/utils/db'
 import { MockInterview } from '@/utils/schema'
@@ -34,17 +36,41 @@ function AddNewInterview() {
     setLoading(true);
     e.preventDefault()
     console.log(jobPosition,jobDesc,jobExperience);
-    const InputPrompt="Job Description: "+jobPosition+", Job Description:"+jobDesc+" Years of Experience: "+jobExperience+",Please give me "+process.env.NEXT_PUBLIC_INTERVIEW_QUESTION_COUNT+" interview questions with answered in JSON format.Give Question and Answer as field in JSON"
+    // const InputPrompt="Job Description: "+jobPosition+", Job Description:"+jobDesc+" Years of Experience: "+jobExperience+",Please give me "+process.env.NEXT_PUBLIC_INTERVIEW_QUESTION_COUNT+" interview questions with answered in JSON format.Give Question and Answer as field in JSON"
+    const InputPrompt = `Job Role: ${jobPosition}, Job Description: ${jobDesc}, Experience: ${jobExperience}. 
+    Generate ${process.env.NEXT_PUBLIC_INTERVIEW_QUESTION_COUNT} interview questions and answers in JSON format. 
+    The JSON should be an array of objects where each object has "question" and "answer" fields. 
+    Return ONLY the JSON.`;
     const result=await chatSession.sendMessage(InputPrompt)
-    const mockResponse=result.response.text().replace('```json','').replace('```','')
-    //console.log(JSON.parse(mockResponse));
-    console.log(JSON.parse(mockResponse));
-    setJsonResponse(mockResponse)
-   
-    if(mockResponse){
+  //   // const mockResponse=result.response.text().replace('```json','').replace('```','')
+  //   const mockResponse = result.response.text().replace(/```json|```/g, '').trim();
+  //  console.log(mockResponse)
+  //   //console.log(JSON.parse(mockResponse));
+  //   console.log(JSON.parse(mockResponse));
+  //   setJsonResponse(mockResponse)
+
+  const rawText = result.response.text();
+
+      // 1. IMPROVED EXTRACTION: Find the first '[' and the last ']' or '{' and '}'
+      const jsonMatch = rawText.match(/\[[\s\S]*\]/) || rawText.match(/\{[\s\S]*\}/);
+      
+      if (!jsonMatch) {
+        throw new Error("No JSON found in response");
+      }
+
+      const parsedResp = JSON.parse(jsonMatch[0]);
+
+      // 2. NORMALIZE: Ensure we are saving an array
+      const arrayToSave = Array.isArray(parsedResp) 
+        ? parsedResp 
+        : (parsedResp.interviewQuestions || parsedResp.questions || [parsedResp]);
+     
+      const finalJsonString = JSON.stringify(arrayToSave);
+       console.log(finalJsonString);
+    if(finalJsonString){
     const resp =await db.insert(MockInterview).values({
       mockId:uuidv4(),
-      jsonMockResp:mockResponse,
+      jsonMockResp:finalJsonString,
       jobPosition:jobPosition,
       jobDesc:jobDesc,
       jobExperience:jobExperience,

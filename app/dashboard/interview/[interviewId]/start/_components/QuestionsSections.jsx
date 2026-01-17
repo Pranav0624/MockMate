@@ -7,21 +7,6 @@ function QuestionsSections({interviewData,activeQuestionIndex}) {
  
    const [questions,setQuestions]=useState(JSON.parse(interviewData.jsonMockResp));
 
-    
-
-    
-    
-
-  // try {
-  //   if (interviewData && interviewData.jsonMockResp) {
-  //     questions = JSON.parse(interviewData.jsonMockResp);
-  //     //console.log(typeof questions); // Should log 'object' if parsing is successful
-  //   } else {
-  //     console.log('interviewData.jsonMockResp is undefined or null');
-  //   }
-  // } catch (error) {
-  //   console.error('Error parsing JSON:', error);
-  // }
 
  const textToSpeech =(text)=>{
     if('speechSynthesis' in window){
@@ -44,8 +29,8 @@ function QuestionsSections({interviewData,activeQuestionIndex}) {
           
        
         </div>
-        <h2 className='my-4 text-xs md:text-md'>{questions[activeQuestionIndex]?.Question}</h2>
-        <Volume2 className='cursor-pointer' onClick={()=>textToSpeech(questions[activeQuestionIndex]?.Question)}/>
+        <h2 className='my-4 text-xs md:text-md'>{questions[activeQuestionIndex]?.question}</h2>
+        <Volume2 className='cursor-pointer' onClick={()=>textToSpeech(questions[activeQuestionIndex]?.question)}/>
         <div className='border rounded-lg p-5 bg-blue-200 mt-18'>
           <h2 className='flex gap-2 items-center text-blue-700'>
                <Lightbulb/>

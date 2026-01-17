@@ -30,16 +30,15 @@ function Feedback({params}) {
     }
   };
 
-  
-  // const GetFeedback=async()=>{
-  //         const result=await db.select().from(UserAnswer).where(eq(UserAnswer.mockIdRef,params.interviewId)).orderBy(UserAnswer.id);
-  //         //.log(result);
-  //         feedback=result;
-  //        console.log(result);
-  //         //console.log(feedback);
-          
-  //       }
+    const calculateAverageRating = () => {
+    if (feedbackList.length === 0) return 0;
+    
+    const totalRating = feedbackList.reduce((sum, item) => {
+      return sum + Number(item.rating);
+    }, 0);
 
+    return (totalRating / feedbackList.length).toFixed(1); // One decimal place
+  };
   useEffect(()=>{
     GetFeedback();
     //console.log(feedbackList);
@@ -49,7 +48,7 @@ function Feedback({params}) {
     <div className='p-10'>
         <h2 className='text-3xl font-bold text-green-500'>Congratulations</h2>
         <h2 className='font-bold text-2xl'>Here is your interview Feedback</h2>
-        <h2 className='text-purple-700 text-lg my-3'>Your Interview Rating:<string>7/10</string></h2>
+        <h2 className='text-purple-700 text-lg my-3'>Your Interview Rating:<strong>{calculateAverageRating()}/10</strong></h2>
         <h2 className='text-sm text-gray-500'>Find below Interview Question with correct answer,Your answer and feedback for improvement</h2>
             {feedbackList.length > 0 ? (
         feedbackList.map((feedback, index) => (

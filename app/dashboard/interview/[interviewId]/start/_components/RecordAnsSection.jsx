@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import useSpeechToText from 'react-hook-speech-to-text';
 import { Mic } from 'lucide-react';
 import { toast } from "sonner"
-import { chatSession } from '@/utils/GeminiAIModel'
+// import { chatSession } from '@/utils/GeminiAIModel'
+import { chatSession } from '@/utils/GrokAIModel'
 import { UserAnswer } from '@/utils/schema'
 import moment from 'moment'
 import { useUser } from "@clerk/clerk-react";
@@ -38,27 +39,15 @@ const RecordAnsSection = ({interviewData,activeQuestionIndex}) => {
     })
   },[results])
 
-  // useEffect(()=>{
-  //   if(!isRecording){
-  //     showFeedback();
-  //   }
-  // },[userAnswer])
   
 
   const StartStopRecording=()=>{
     if(isRecording){
       setLoading(true);
       stopSpeechToText();
-     // console.log("Testing:",userAnswer);
-      // if(userAnswer?.length<5){
-      //   console.log(userAnswer)
-      //   console.log(userAnswer.length)
-      //   toast('Error while saving answer.Please record again')
-      //   //return :
-      // }
          
     }
-   // console.log(userAnswer)
+
     else{
       startSpeechToText();
       setLoading(false)
@@ -66,41 +55,65 @@ const RecordAnsSection = ({interviewData,activeQuestionIndex}) => {
     
   }
  
-
-  const showFeedback=async()=>{
-    console.log(userAnswer);
-    setLoading2(true);
-    console.log("Answer",userAnswer)
-     const feedbackPrompt="Question:"+questions[activeQuestionIndex]?.Question+", User Answer:" +userAnswer+ ", Depends on question and user answer for given interview question"+"please give us Rating in stars(0-5) for answer and feedback as area of Improvement if any" +"in just 3-5 lines to improve it in JSON format with rating field and feedback field";
-    const result=await chatSession.sendMessage(feedbackPrompt)
-    const mockJsonResp=result.response.text().replace('```json','').replace('```','')
-    console.log(mockJsonResp);
-    const JsonFeedbackResp=JSON.parse(mockJsonResp);
-    console.log("JSON:",JsonFeedbackResp);
-
-    const resp=await db.insert(UserAnswer).values({
-      mockIdRef:interviewData?.mockId,
-      question:questions[activeQuestionIndex]?.Question,
-      correctAns:questions[activeQuestionIndex]?.Answer,
-      userAns:userAnswer,
-      feedback:JsonFeedbackResp?.feedback,
-      rating:JsonFeedbackResp?.rating,
-      userEmail:user?.primaryEmailAddress?.emailAddress,
-      createdAt:moment().format('DD-MM-yyyy')
-
-
-    })
-    if(resp){
-      toast('User Answer Recorded')
-      setResults([]);
-    }
-    setResults([]);
-    setUserAnswer('')
+const showFeedback = async () => {
+  setLoading2(true);
+  
+  // 1. Double check we actually have an answer to send
+  if (!userAnswer || userAnswer.length < 5) {
+    toast.error("Answer is too short to provide feedback.");
     setLoading2(false);
-   
-
+    return;
   }
 
+  try {
+    // const feedbackPrompt = "Question:" + questions[activeQuestionIndex]?.Question + 
+    //                        ", User Answer:" + userAnswer + 
+    //                        ", Please give us Rating (0-5) and feedback in JSON format with 'rating' and 'feedback' as keys.";
+    const feedbackPrompt = `
+                Question: ${questions[activeQuestionIndex]?.question || questions[activeQuestionIndex]?.Question}
+                User Answer: ${userAnswer}
+                Instruction: Based on the question and user answer, provide a rating from 0 to 5 and a brief feedback. 
+                Return the result strictly in JSON format with 'rating' and 'feedback' as keys.
+            `;
+
+    const result = await chatSession.sendMessage(feedbackPrompt);
+    const rawText = result.response.text();
+    
+    // Clean markdown and parse
+    const mockJsonResp = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+    const JsonFeedbackResp = JSON.parse(mockJsonResp);
+
+    // FIX: Extract values checking for both lower and uppercase keys
+    const finalRating = JsonFeedbackResp?.rating ?? JsonFeedbackResp?.Rating;
+    const finalFeedback = JsonFeedbackResp?.feedback ?? JsonFeedbackResp?.Feedback;
+    console.log(JsonFeedbackResp);
+    console.log(finalRating);
+    console.log(finalFeedback);
+    console.log("Saving to DB:", { finalRating, finalFeedback });
+
+    const resp = await db.insert(UserAnswer).values({
+      mockIdRef: interviewData?.mockId,
+      question: questions[activeQuestionIndex]?.question,
+      correctAns: questions[activeQuestionIndex]?.answer,
+      userAns: userAnswer,
+      feedback: String(finalFeedback), // Ensure it's a string
+      rating: String(finalRating),     // Ensure it's a string
+      userEmail: user?.primaryEmailAddress?.emailAddress,
+      createdAt: moment().format('DD-MM-YYYY')
+    }).returning(); // Adding .returning() helps confirm the record was created
+
+    if (resp) {
+      toast.success('Answer saved successfully!');
+      setUserAnswer('');
+      setResults([]);
+    }
+  } catch (error) {
+    console.error("Error in showFeedback:", error);
+    toast.error("Could not save feedback. Check console for details.");
+  } finally {
+    setLoading2(false);
+  }
+}
   return (
     <div className='flex items-center justify-center flex-col'>
     <div className='flex flex-col justify-center items-center bg-black  rounded-lg p-5 mny-20'>
